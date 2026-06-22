@@ -10,5 +10,7 @@ config/settings.json
 config/settings.json.corrupt-*
 downloads/*
 !downloads/.gitkeep
+data/*
+!data/.gitkeep
 *.spec
 !DouyinDownloadKing.spec

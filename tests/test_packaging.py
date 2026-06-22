@@ -13,6 +13,7 @@ def test_release_uses_onedir_and_required_portable_directories() -> None:
     assert "COLLECT(" in spec
     assert '"config"' in script
     assert '"downloads"' in script
+    assert '"data"' in script
     assert "Start-Process" in script
 
 

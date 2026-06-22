@@ -134,5 +134,43 @@ def test_gallery_partial_failure_keeps_completed_files(tmp_path: Path, monkeypat
     files = asyncio.run(service._download(request, lambda _progress: None, logs.append))
     assert len(files) == 1
     assert files[0].read_bytes() == b"image"
+    assert files[0].parent.name == "图集 [1]"
+    assert service.file_success_count == 1
+    assert service.file_failure_count == 1
     assert any("部分完成" in line for line in logs)
     assert not list(tmp_path.glob(".ddk-*"))
+
+
+@pytest.mark.parametrize("image_count", [1, 2])
+def test_homepage_gallery_uses_per_work_folder(
+    tmp_path: Path, monkeypatch, image_count: int
+) -> None:
+    media = DouyinMediaInfo(
+        "https://www.douyin.com/note/88",
+        "88",
+        "主页图片作品",
+        author="作者",
+        media_type="gallery",
+        gallery_assets=[
+            DouyinAsset("image", (f"image-{index}",), index=index)
+            for index in range(1, image_count + 1)
+        ],
+    )
+    request = DouyinDownloadRequest(
+        media.webpage_url,
+        tmp_path / "作者",
+        source_type="homepage",
+        media=media,
+    )
+    service = DouyinService()
+
+    async def fake_download(_session, _asset, path, *_args):
+        path.write_bytes(b"image")
+        return path
+
+    monkeypatch.setattr(service, "_download_asset", fake_download)
+    files = asyncio.run(service._download(request, lambda _progress: None, lambda _log: None))
+
+    assert len(files) == image_count
+    assert {path.parent.name for path in files} == {"主页图片作品 [88]"}
+    assert all(path.parent.parent.name == "作者" for path in files)

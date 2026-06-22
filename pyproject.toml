@@ -1,6 +1,6 @@
 [project]
 name = "douyin-download-king"
-version = "0.1.0"
+version = "0.2.0"
 description = "Portable Windows 11 native Douyin downloader"
 readme = "README.md"
 requires-python = ">=3.12"

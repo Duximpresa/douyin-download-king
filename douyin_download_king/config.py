@@ -21,6 +21,12 @@ class AppSettings:
     cookie_file: str = ""
     proxy: ProxyConfig = field(default_factory=ProxyConfig)
     timeout: int = 30
+    homepage_download_mode: str = "all"
+    start_time: str = ""
+    end_time: str = ""
+    collect_comments: bool = False
+    include_comment_replies: bool = False
+    max_comments: int = 500
 
     @property
     def resolved_save_path(self) -> Path:
@@ -46,6 +52,21 @@ class SettingsStore:
                 cookie_file=data.get("cookie_file", ""),
                 proxy=ProxyConfig(**data.get("proxy", {})),
                 timeout=max(5, min(300, int(data.get("timeout", 30)))),
+                homepage_download_mode=(
+                    data.get("homepage_download_mode")
+                    if data.get("homepage_download_mode") in {"all", "time"}
+                    else (
+                        "time"
+                        if str(data.get("start_time", "")).strip()
+                        or str(data.get("end_time", "")).strip()
+                        else "all"
+                    )
+                ),
+                start_time=str(data.get("start_time", "")),
+                end_time=str(data.get("end_time", "")),
+                collect_comments=bool(data.get("collect_comments", False)),
+                include_comment_replies=bool(data.get("include_comment_replies", False)),
+                max_comments=max(0, int(data.get("max_comments", 500))),
             )
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

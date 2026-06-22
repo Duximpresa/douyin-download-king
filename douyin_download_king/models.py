@@ -51,6 +51,10 @@ class TaskResult:
     message: str
     output_files: list[Path] = field(default_factory=list)
     error_category: str = ""
+    work_success: int = 0
+    work_failed: int = 0
+    file_success: int = 0
+    file_failed: int = 0
 
 
 @dataclass(slots=True, frozen=True)
@@ -73,6 +77,9 @@ class DouyinMediaInfo:
     media_id: str
     title: str
     author: str = ""
+    author_id: str = ""
+    sec_uid: str = ""
+    create_time: int | None = None
     upload_date: str = ""
     duration: float | None = None
     thumbnail: str = ""
@@ -93,4 +100,72 @@ class DouyinDownloadRequest:
     proxy: ProxyConfig = field(default_factory=ProxyConfig)
     timeout: int = 30
     download_thumbnail: bool = False
+    collect_comments: bool = False
+    include_comment_replies: bool = False
+    max_comments: int = 500
+    source_type: Literal["single", "homepage"] = "single"
     media: DouyinMediaInfo | None = None
+
+
+@dataclass(slots=True)
+class HomepageDownloadRequest:
+    source: str
+    output_dir: Path
+    quality: Literal["highest", "1080p", "720p", "540p", "lowest"] = "highest"
+    filename_template: str = "{title} [{id}]"
+    cookie_file: str = ""
+    proxy: ProxyConfig = field(default_factory=ProxyConfig)
+    timeout: int = 30
+    download_thumbnail: bool = False
+    download_mode: Literal["all", "time"] = "all"
+    start_time: str = ""
+    end_time: str = ""
+    collect_comments: bool = False
+    include_comment_replies: bool = False
+    max_comments: int = 500
+    analysis: HomepageAnalysisResult | None = None
+
+
+@dataclass(slots=True)
+class HomepageAnalysisResult:
+    source: str
+    resolved_url: str
+    sec_uid: str
+    author_name: str = ""
+    author_id: str = ""
+    aweme_count: int | None = None
+    first_page_items: list[dict[str, Any]] = field(default_factory=list)
+    first_page_has_more: bool = False
+    first_page_cursor: int = 0
+
+
+@dataclass(slots=True)
+class HomepageProgress:
+    stage: str
+    discovered: int = 0
+    downloaded: int = 0
+    skipped: int = 0
+    time_skipped: int = 0
+    failed: int = 0
+    file_success: int = 0
+    file_failed: int = 0
+    current_item: str = ""
+    total_percent: float | None = None
+    stage_percent: float | None = None
+    stage_indeterminate: bool = False
+    message: str = ""
+
+
+@dataclass(slots=True)
+class HomepageResult:
+    success: bool
+    message: str
+    discovered: int = 0
+    downloaded: int = 0
+    skipped: int = 0
+    time_skipped: int = 0
+    failed: int = 0
+    file_success: int = 0
+    file_failed: int = 0
+    output_files: list[Path] = field(default_factory=list)
+    error_category: str = ""

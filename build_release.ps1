@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "0.1.0"
+    [string]$Version = "0.2.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -65,7 +65,8 @@ Optimize-QtPackage $PackageDir
 Copy-Item "README.md","THIRD_PARTY_NOTICES.md" $PackageDir
 New-Item -ItemType Directory -Force `
     (Join-Path $PackageDir "config"), `
-    (Join-Path $PackageDir "downloads") | Out-Null
+    (Join-Path $PackageDir "downloads"), `
+    (Join-Path $PackageDir "data") | Out-Null
 Compress-Archive -Path "$PackageDir\*" -DestinationPath $Archive -CompressionLevel Optimal
 $Hash = (Get-FileHash -Algorithm SHA256 $Archive).Hash
 Write-Host "Release created: $Archive"

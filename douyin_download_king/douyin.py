@@ -52,10 +52,20 @@ _IMAGE_SUFFIXES = {
 }
 
 
-def resolve_douyin_output_dir(request: DouyinDownloadRequest, author: str = "") -> Path:
+def resolve_douyin_output_dir(
+    request: DouyinDownloadRequest,
+    author: str = "",
+    media: DouyinMediaInfo | None = None,
+) -> Path:
     output_dir = request.output_dir
     if request.classify_by_author:
         output_dir = output_dir / sanitize_filename(author or "未知作者", 80)
+    resolved_media = media or request.media
+    if resolved_media is not None and resolved_media.media_type == "gallery":
+        folder = sanitize_filename(
+            f"{resolved_media.title} [{resolved_media.media_id}]", 160
+        )
+        output_dir = output_dir / folder
     return output_dir
 
 
@@ -147,6 +157,8 @@ class DouyinService:
         self.cancelled = False
         self.user_agent = random.choice(_USER_AGENTS)
         self.xbogus = XBogus(self.user_agent)
+        self.file_success_count = 0
+        self.file_failure_count = 0
 
     def cancel(self) -> None:
         self.cancelled = True
@@ -293,7 +305,8 @@ class DouyinService:
     def _media_from_detail(url: str, data: dict[str, Any]) -> DouyinMediaInfo:
         media_id = str(data.get("aweme_id") or "")
         title = (data.get("desc") or "").strip() or f"抖音作品 {media_id}"
-        author = (data.get("author") or {}).get("nickname") or ""
+        author_data = data.get("author") if isinstance(data.get("author"), dict) else {}
+        author = author_data.get("nickname") or ""
         create_time = data.get("create_time")
         upload_date = datetime.fromtimestamp(create_time).strftime("%Y%m%d") if create_time else ""
         video = data.get("video") if isinstance(data.get("video"), dict) else {}
@@ -374,6 +387,9 @@ class DouyinService:
             media_id=media_id,
             title=title,
             author=author,
+            author_id=str(author_data.get("uid") or ""),
+            sec_uid=str(author_data.get("sec_uid") or ""),
+            create_time=int(create_time) if create_time else None,
             upload_date=upload_date,
             duration=(video.get("duration") or 0) / 1000 or None,
             thumbnail=cover_urls[0] if cover_urls else "",
@@ -398,8 +414,10 @@ class DouyinService:
         on_progress: ProgressCallback,
         on_log: LogCallback,
     ) -> list[Path]:
+        self.file_success_count = 0
+        self.file_failure_count = 0
         media = request.media or await self._analyze(request, on_log)
-        output_dir = resolve_douyin_output_dir(request, media.author)
+        output_dir = resolve_douyin_output_dir(request, media.author, media)
         output_dir.mkdir(parents=True, exist_ok=True)
         staging = output_dir / f".ddk-{media.media_id}-{time.time_ns()}"
         staging.mkdir(parents=True)
@@ -464,6 +482,7 @@ class DouyinService:
                     raise
                 except Exception as exc:
                     failures.append(f"{path.name}: {exc}")
+                    self.file_failure_count += 1
                     on_log(f"资源下载失败：{path.name}：{exc}")
                     if media.media_type == "video" and asset.kind == "video":
                         shutil.rmtree(staging, ignore_errors=True)
@@ -477,6 +496,7 @@ class DouyinService:
             target = unique_path(output_dir / path.name)
             os.replace(path, target)
             final_paths.append(target)
+        self.file_success_count = len(final_paths)
         shutil.rmtree(staging, ignore_errors=True)
         if failures:
             on_log(f"部分完成：成功 {len(final_paths)} 个，失败 {len(failures)} 个")

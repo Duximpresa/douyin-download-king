@@ -16,3 +16,7 @@ def settings_path() -> Path:
 
 def default_download_dir() -> Path:
     return app_root() / "downloads"
+
+
+def downloads_db_path() -> Path:
+    return app_root() / "data" / "downloads.db"

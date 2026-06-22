@@ -14,7 +14,12 @@ from douyin_download_king.douyin import (
     resolve_douyin_output_dir,
     select_video_asset,
 )
-from douyin_download_king.models import DouyinAsset, DouyinDownloadRequest, ProxyConfig
+from douyin_download_king.models import (
+    DouyinAsset,
+    DouyinDownloadRequest,
+    DouyinMediaInfo,
+    ProxyConfig,
+)
 from douyin_download_king.platforms import extract_douyin_url, validate_douyin_url
 from douyin_download_king.utils import render_filename_template, sanitize_filename, unique_path
 
@@ -155,6 +160,35 @@ def test_naming_paths_and_author_directory(tmp_path: Path) -> None:
         render_filename_template("{unknown}", {})
     request = DouyinDownloadRequest(VIDEO_URL, tmp_path, classify_by_author=True)
     assert resolve_douyin_output_dir(request, "作/者").name == "作_者"
+    gallery = DouyinMediaInfo(
+        "https://www.douyin.com/note/1",
+        "1",
+        "图片标题",
+        author="作者",
+        media_type="gallery",
+    )
+    gallery_request = DouyinDownloadRequest(
+        gallery.webpage_url,
+        tmp_path,
+        classify_by_author=True,
+        media=gallery,
+    )
+    gallery_dir = resolve_douyin_output_dir(
+        gallery_request, gallery.author, gallery
+    )
+    assert gallery_dir.parent.name == "作者"
+    assert gallery_dir.name == "图片标题 [1]"
+    homepage_gallery_request = DouyinDownloadRequest(
+        gallery.webpage_url,
+        tmp_path / "作者",
+        source_type="homepage",
+        media=gallery,
+    )
+    homepage_gallery_dir = resolve_douyin_output_dir(
+        homepage_gallery_request, gallery.author, gallery
+    )
+    assert homepage_gallery_dir.parent.name == "作者"
+    assert homepage_gallery_dir.name == "图片标题 [1]"
 
 
 def test_settings_round_trip_and_corrupt_backup(tmp_path: Path) -> None:
@@ -173,3 +207,21 @@ def test_settings_round_trip_and_corrupt_backup(tmp_path: Path) -> None:
     path.write_text("{broken", encoding="utf-8")
     assert store.load().save_path == "downloads"
     assert list(tmp_path.glob("settings.json.corrupt-*"))
+
+
+def test_legacy_homepage_settings_migrate_to_download_mode(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text(
+        json.dumps(
+            {
+                "start_time": "2026-01-01",
+                "end_time": "",
+                "incremental_mode": True,
+                "incremental_stop_count": 20,
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert SettingsStore(path).load().homepage_download_mode == "time"
+    path.write_text(json.dumps({"incremental_mode": True}), encoding="utf-8")
+    assert SettingsStore(path).load().homepage_download_mode == "all"
